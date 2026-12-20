@@ -781,33 +781,20 @@ def sync_firebase_chain():
         except Exception:
             pass
 
+@app.route("/api/market", methods=["GET"])
 def api_market():
     sync_firebase_chain()
-    fb = os.environ.get("FIREBASE_URL", "").rstrip("/")
-    if fb and len(node.chain) <= 1:
-        try:
-            res = requests.get(fb + "/nexacore_mainnet.json", timeout=4).json()
-            if isinstance(res, dict) and isinstance(res.get("chain"), list) and len(res["chain"]) > len(node.chain):
-                node.chain = res["chain"]
-        except Exception:
-            pass
-    fb = os.environ.get("FIREBASE_URL", "").rstrip("/")
-    if fb and len(node.chain) <= 1:
-        try:
-            r = requests.get(f"{fb}/chain.json", timeout=4)
-            data = r.json()
-            if isinstance(data, list) and len(data) > len(node.chain):
-                node.chain = data
-        except Exception:
-            pass
-    if len(node.chain) <= 1 and hasattr(node, "load_from_firebase"):
-        try: node.load_from_firebase()
-        except Exception: pass
+    supply = 0.0
+    for blk in getattr(node, "chain", []):
+        txs = blk.get("transactions", []) if isinstance(blk, dict) else getattr(blk, "transactions", [])
+        for tx in txs:
+            if isinstance(tx, dict) and tx.get("from") == "COINBASE":
+                supply += float(tx.get("amount", 0))
     return jsonify({
         "price_usd": MARKET_STATE["price_usd"],
         "price_idr": MARKET_STATE["price_idr"],
-        "tinggi_blok": len(node.chain) - 1,
-        "suplai_beredar": node.get_circulating_supply(),
+        "tinggi_blok": max(0, len(getattr(node, "chain", [])) - 1),
+        "suplai_beredar": round(supply, 4),
         "candles": MARKET_STATE["candles"]
     })
 
