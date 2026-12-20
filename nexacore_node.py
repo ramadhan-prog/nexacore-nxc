@@ -438,7 +438,7 @@ HTML_EXCHANGE_HUB = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXACORE (NXC) Exchange, Grafik Live & Web Mining</title>
-<script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 body{background:#0b0f19;color:#e2e8f0;font-family:system-ui,sans-serif;margin:0;padding:14px}
 .wrap{max-width:960px;margin:auto}
@@ -705,6 +705,9 @@ def explorer_page():
 
 @app.route("/api/market", methods=["GET"])
 def api_market():
+    if len(node.chain) <= 1 and hasattr(node, "load_from_firebase"):
+        try: node.load_from_firebase()
+        except Exception: pass
     return jsonify({
         "price_usd": MARKET_STATE["price_usd"],
         "price_idr": MARKET_STATE["price_idr"],
