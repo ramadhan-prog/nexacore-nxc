@@ -519,65 +519,74 @@ pre{background:#090d16;padding:10px;border-radius:8px;overflow-x:auto;font-size:
   </div>
 </div>
 <script>
-const canvas = document.createElement('canvas');
-const chartBox = document.getElementById('chart');
-chartBox.innerHTML = '';
-canvas.style.width = '100%';
-canvas.style.height = '100%';
-chartBox.appendChild(canvas);
-
 function drawCandles(candles) {
-  if (!candles || !candles.length) return;
+  const box = document.getElementById('chart');
+  if (!box || !candles || !candles.length) return;
+  box.innerHTML = '';
+  const c = document.createElement('canvas');
   const dpr = window.devicePixelRatio || 1;
-  const w = chartBox.clientWidth || 320;
-  const h = chartBox.clientHeight || 260;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  const ctx = canvas.getContext('2d');
+  const w = box.clientWidth || 320;
+  const h = box.clientHeight || 260;
+  c.width = w * dpr;
+  c.height = h * dpr;
+  c.style.width = '100%';
+  c.style.height = '100%';
+  box.appendChild(c);
+
+  const ctx = c.getContext('2d');
   ctx.scale(dpr, dpr);
   ctx.fillStyle = '#0f1623';
   ctx.fillRect(0, 0, w, h);
 
-  const highs = candles.map(c => c.high);
-  const lows = candles.map(c => c.low);
+  const highs = candles.map(x => x.high);
+  const lows = candles.map(x => x.low);
   const maxP = Math.max(...highs);
   const minP = Math.min(...lows);
   const range = Math.max(0.000001, maxP - minP);
-  const pad = 24;
+  const pad = 22;
   const plotH = h - pad * 2;
-  const plotW = w - 65;
+  const plotW = w - 68;
 
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const y = pad + (plotH * i / 4);
-    ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(plotW, y); ctx.stroke();
-    const priceLabel = (maxP - (range * i / 4)).toFixed(5);
-    ctx.fillStyle = '#64748b';
+    ctx.beginPath();
+    ctx.moveTo(8, y);
+    ctx.lineTo(plotW, y);
+    ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
     ctx.font = '10px monospace';
-    ctx.fillText('$' + priceLabel, plotW + 4, y + 3);
+    ctx.fillText('$' + (maxP - (range * i / 4)).toFixed(5), plotW + 4, y + 3);
   }
 
-  const step = (plotW - 16) / candles.length;
-  const cw = Math.max(4, step * 0.6);
-  candles.forEach((c, idx) => {
-    const x = 12 + idx * step + step / 2;
-    const yH = pad + ((maxP - c.high) / range) * plotH;
-    const yL = pad + ((maxP - c.low) / range) * plotH;
-    const yO = pad + ((maxP - c.open) / range) * plotH;
-    const yC = pad + ((maxP - c.close) / range) * plotH;
-    const isUp = c.close >= c.open;
-    ctx.strokeStyle = isUp ? '#22c55e' : '#ef4444';
-    ctx.fillStyle = isUp ? '#22c55e' : '#ef4444';
-    ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
-    const top = Math.min(yO, yC);
-    const bodyH = Math.max(2, Math.abs(yC - yO));
-    ctx.fillRect(x - cw / 2, top, cw, bodyH);
+  const step = (plotW - 14) / candles.length;
+  const cw = Math.max(4, step * 0.62);
+  candles.forEach((item, idx) => {
+    const x = 10 + idx * step + step / 2;
+    const yH = pad + ((maxP - item.high) / range) * plotH;
+    const yL = pad + ((maxP - item.low) / range) * plotH;
+    const yO = pad + ((maxP - item.open) / range) * plotH;
+    const yC = pad + ((maxP - item.close) / range) * plotH;
+    const up = item.close >= item.open;
+    ctx.strokeStyle = up ? '#22c55e' : '#ef4444';
+    ctx.fillStyle = up ? '#22c55e' : '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(x, yH);
+    ctx.lineTo(x, yL);
+    ctx.stroke();
+    ctx.fillRect(x - cw / 2, Math.min(yO, yC), cw, Math.max(2, Math.abs(yC - yO)));
   });
 }
-const candleSeries = { setData: drawCandles };
 
 let lastUsd = 0.015;
+function hitungTotal() {
+  const amt = parseFloat(document.getElementById('nxc_amt').value || 0);
+  const usd = amt * lastUsd;
+  const idr = usd * 16300;
+  document.getElementById('est_val').innerText = '$' + usd.toFixed(4) + ' USD | Rp ' + Math.round(idr).toLocaleString('id-ID');
+}
+
 async function refreshMarket() {
   try {
     const r = await fetch('/api/market');
@@ -587,16 +596,11 @@ async function refreshMarket() {
     document.getElementById('p_idr').innerText = 'Rp ' + d.price_idr.toLocaleString('id-ID');
     document.getElementById('blk_h').innerText = '#' + d.tinggi_blok;
     document.getElementById('sup_nxc').innerText = d.suplai_beredar + ' NXC';
-    candleSeries.setData(d.candles);
+    drawCandles(d.candles);
     hitungTotal();
-  } catch (e) {}
-}
-
-function hitungTotal() {
-  const amt = parseFloat(document.getElementById('nxc_amt').value || 0);
-  const usd = amt * lastUsd;
-  const idr = usd * 16300;
-  document.getElementById('est_val').innerText = '$' + usd.toFixed(4) + ' USD | Rp ' + Math.round(idr).toLocaleString('id-ID');
+  } catch (e) {
+    document.getElementById('chart').innerText = 'Memuat grafik... ' + e;
+  }
 }
 
 async function buatOrder() {
@@ -607,7 +611,8 @@ async function buatOrder() {
     wallet: document.getElementById('user_wallet').value.trim()
   };
   const r = await fetch('/api/order/create', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload)
   });
   const d = await r.json();
@@ -641,7 +646,7 @@ async function toggleWebMining() {
     const nw = await (await fetch('/wallet/new')).json();
     w = nw.address;
     document.getElementById('mine_wallet').value = w;
-    log.innerText = 'Wallet Baru Dibuat!\nAddress: ' + w + '\nPrivate Key (SIMPAN!): ' + nw.private_key + '\nMulai menambang...';
+    log.innerText = 'Wallet Baru: ' + w + ' | Private Key: ' + nw.private_key;
   }
   document.getElementById('share_link').value = window.location.origin + '/?wallet=' + w + '#mining';
   miningActive = true;
@@ -673,24 +678,25 @@ async function toggleWebMining() {
       const h = await doubleSha256(header);
       if (h.startsWith(target)) {
         await fetch('/mine/submit', {
-          method: 'POST', headers: {'Content-Type': 'application/json'},
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({miner_address: w, nonce: nonce, timestamp: ts})
         });
-        log.innerText = 'BLOK #' + work.next_index + ' SAH! Reward: +' + work.reward + ' NXC\nHash: ' + h;
+        log.innerText = 'BLOK #' + work.next_index + ' SAH! Reward: +' + work.reward + ' NXC | Hash: ' + h;
         refreshMarket();
         break;
       }
       nonce++;
       if (nonce % 1500 === 0) {
         const dt = Math.max(0.1, (Date.now() - t0) / 1000);
-        log.innerText = 'Menambang Blok #' + work.next_index + ' | Nonce: ' + nonce + ' | Speed: ' + Math.round(nonce/dt) + ' H/s';
+        log.innerText = 'Menambang Blok #' + work.next_index + ' | Nonce: ' + nonce + ' | Speed: ' + Math.round(nonce / dt) + ' H/s';
         await new Promise(r => setTimeout(r, 0));
       }
     }
   }
 }
 
-window.addEventListener('load', () => {
+document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   if (params.get('wallet')) document.getElementById('mine_wallet').value = params.get('wallet');
   document.getElementById('share_link').value = window.location.origin + '/#mining';
@@ -752,7 +758,31 @@ def explorer_page():
     return render_template_string(HTML_EXPLORER)
 
 @app.route("/api/market", methods=["GET"])
+
+def sync_firebase_chain():
+    fb = os.environ.get("FIREBASE_URL", "").rstrip("/")
+    if not fb:
+        return
+    for path_key in ["/nexacore_mainnet.json", "/chain.json", "/.json"]:
+        try:
+            res = requests.get(fb + path_key, timeout=4).json()
+            if isinstance(res, list) and len(res) > len(node.chain):
+                node.chain = res
+                break
+            if isinstance(res, dict):
+                if isinstance(res.get("chain"), list) and len(res["chain"]) > len(node.chain):
+                    node.chain = res["chain"]
+                    break
+                if isinstance(res.get("nexacore_mainnet"), dict) and isinstance(res["nexacore_mainnet"].get("chain"), list):
+                    ch = res["nexacore_mainnet"]["chain"]
+                    if len(ch) > len(node.chain):
+                        node.chain = ch
+                        break
+        except Exception:
+            pass
+
 def api_market():
+    sync_firebase_chain()
     fb = os.environ.get("FIREBASE_URL", "").rstrip("/")
     if fb and len(node.chain) <= 1:
         try:
