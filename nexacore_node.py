@@ -756,6 +756,14 @@ def api_market():
     fb = os.environ.get("FIREBASE_URL", "").rstrip("/")
     if fb and len(node.chain) <= 1:
         try:
+            res = requests.get(fb + "/nexacore_mainnet.json", timeout=4).json()
+            if isinstance(res, dict) and isinstance(res.get("chain"), list) and len(res["chain"]) > len(node.chain):
+                node.chain = res["chain"]
+        except Exception:
+            pass
+    fb = os.environ.get("FIREBASE_URL", "").rstrip("/")
+    if fb and len(node.chain) <= 1:
+        try:
             r = requests.get(f"{fb}/chain.json", timeout=4)
             data = r.json()
             if isinstance(data, list) and len(data) > len(node.chain):
