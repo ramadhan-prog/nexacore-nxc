@@ -519,15 +519,63 @@ pre{background:#090d16;padding:10px;border-radius:8px;overflow-x:auto;font-size:
   </div>
 </div>
 <script>
-const chart = LightweightCharts.createChart(document.getElementById('chart'), {
-  layout: { background: { color: '#0f1623' }, textColor: '#cbd5e1' },
-  grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
-  timeScale: { timeVisible: true, secondsVisible: false }
-});
-const candleSeries = chart.addCandlestickSeries({
-  upColor: '#22c55e', downColor: '#ef4444', borderVisible: false,
-  wickUpColor: '#22c55e', wickDownColor: '#ef4444'
-});
+const canvas = document.createElement('canvas');
+const chartBox = document.getElementById('chart');
+chartBox.innerHTML = '';
+canvas.style.width = '100%';
+canvas.style.height = '100%';
+chartBox.appendChild(canvas);
+
+function drawCandles(candles) {
+  if (!candles || !candles.length) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = chartBox.clientWidth || 320;
+  const h = chartBox.clientHeight || 260;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#0f1623';
+  ctx.fillRect(0, 0, w, h);
+
+  const highs = candles.map(c => c.high);
+  const lows = candles.map(c => c.low);
+  const maxP = Math.max(...highs);
+  const minP = Math.min(...lows);
+  const range = Math.max(0.000001, maxP - minP);
+  const pad = 24;
+  const plotH = h - pad * 2;
+  const plotW = w - 65;
+
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad + (plotH * i / 4);
+    ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(plotW, y); ctx.stroke();
+    const priceLabel = (maxP - (range * i / 4)).toFixed(5);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px monospace';
+    ctx.fillText('$' + priceLabel, plotW + 4, y + 3);
+  }
+
+  const step = (plotW - 16) / candles.length;
+  const cw = Math.max(4, step * 0.6);
+  candles.forEach((c, idx) => {
+    const x = 12 + idx * step + step / 2;
+    const yH = pad + ((maxP - c.high) / range) * plotH;
+    const yL = pad + ((maxP - c.low) / range) * plotH;
+    const yO = pad + ((maxP - c.open) / range) * plotH;
+    const yC = pad + ((maxP - c.close) / range) * plotH;
+    const isUp = c.close >= c.open;
+    ctx.strokeStyle = isUp ? '#22c55e' : '#ef4444';
+    ctx.fillStyle = isUp ? '#22c55e' : '#ef4444';
+    ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
+    const top = Math.min(yO, yC);
+    const bodyH = Math.max(2, Math.abs(yC - yO));
+    ctx.fillRect(x - cw / 2, top, cw, bodyH);
+  });
+}
+const candleSeries = { setData: drawCandles };
 
 let lastUsd = 0.015;
 async function refreshMarket() {
@@ -705,6 +753,15 @@ def explorer_page():
 
 @app.route("/api/market", methods=["GET"])
 def api_market():
+    fb = os.environ.get("FIREBASE_URL", "").rstrip("/")
+    if fb and len(node.chain) <= 1:
+        try:
+            r = requests.get(f"{fb}/chain.json", timeout=4)
+            data = r.json()
+            if isinstance(data, list) and len(data) > len(node.chain):
+                node.chain = data
+        except Exception:
+            pass
     if len(node.chain) <= 1 and hasattr(node, "load_from_firebase"):
         try: node.load_from_firebase()
         except Exception: pass
