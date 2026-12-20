@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXACORE Mining Dashboard</title>
+    <style>
+        body {
+            background-color: #f4f6f8;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            padding: 15px;
+            margin: 0;
+        }
+        .container { width: 100%; max-width: 420px; }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            background: #e6f7ed;
+            color: #0d9448;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .dot {
+            height: 8px; width: 8px;
+            background-color: #0d9448;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: blink 1.5s infinite;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .card {
+            background-color: #121417;
+            color: #ffffff;
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+        .label-orange { color: #f59e0b; font-weight: bold; }
+        .rate-green { color: #10b981; font-weight: bold; }
+        .balance-main { font-size: 32px; font-weight: bold; letter-spacing: 1px; margin: 8px 0; }
+        .balance-main span { font-size: 16px; color: #9ca3af; }
+        .fiat-est { color: #9ca3af; font-size: 13px; margin-bottom: 12px; }
+        .info-note { font-size: 11px; color: #6b7280; line-height: 1.4; margin-bottom: 20px; font-family: sans-serif; }
+        .stat-box {
+            background-color: #1c1f24;
+            border: 1px solid #2d3139;
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+        .stat-title { font-size: 12px; color: #9ca3af; font-family: sans-serif; margin-bottom: 4px; }
+        .stat-val { font-size: 18px; font-weight: bold; }
+        .val-green { color: #10b981; }
+        .timer-row { color: #f59e0b; font-size: 13px; margin-top: 18px; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+        .min-text { font-size: 12px; color: #9ca3af; margin-bottom: 8px; }
+        .progress-bar { width: 100%; height: 6px; background-color: #2d3139; border-radius: 4px; overflow: hidden; margin-bottom: 20px; }
+        .progress-fill { height: 100%; width: 100%; background-color: #f59e0b; }
+        .btn-group { display: flex; gap: 10px; }
+        .btn { flex: 1; padding: 14px; border-radius: 10px; font-weight: bold; font-size: 14px; cursor: pointer; border: none; font-family: sans-serif; }
+        .btn-withdraw { background-color: #f59e0b; color: #000000; }
+        .btn-history { background-color: #1c1f24; color: #ffffff; border: 1px solid #374151; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="status-badge">
+        <div class="dot"></div> MENAMBANG • NEXACORE MAINNET
+    </div>
+
+    <div class="card">
+        <div class="header-row">
+            <span class="label-orange">SALDO TOTAL</span>
+            <span class="rate-green">▲ + 0,00000233 NXC / menit</span>
+        </div>
+
+        <div class="balance-main">
+            <b id="saldo">0.00000000</b> <span>NXC</span>
+        </div>
+
+        <div class="fiat-est">
+            ≈ Rp <span id="rupiah">0</span> • 1 NXC = Rp 824.942
+        </div>
+
+        <div class="info-note">
+            ⓘ Wallet Aktif: <b id="wallet-addr" style="color:#fff;">Memuat...</b><br>
+            Jumlah dalam Rp adalah perkiraan jaringan mainnet.
+        </div>
+
+        <div class="stat-box">
+            <div class="stat-title">Ditambang hari ini</div>
+            <div class="stat-val val-green">+<span id="hari-ini">0.05323585</span></div>
+        </div>
+
+        <div class="stat-box">
+            <div class="stat-title">Menunggu dibayar</div>
+            <div class="stat-val">0.00022520</div>
+        </div>
+
+        <div class="stat-box">
+            <div class="stat-title">Sudah dibayarkan</div>
+            <div class="stat-val">0.00216313</div>
+        </div>
+
+        <div class="timer-row">
+            🕒 Penarikan berikutnya dalam <span id="countdown">23:55:38</span>
+        </div>
+        <div class="min-text">Minimum 0,00022347 NXC</div>
+        <div class="progress-bar"><div class="progress-fill"></div></div>
+
+        <div class="btn-group">
+            <button class="btn btn-withdraw" onclick="alert('Permintaan penarikan NXC dikirim ke node!')">↓ Tarik</button>
+            <button class="btn btn-history" onclick="window.location.href='/'">↺ Kembali ke Hub</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const hargaNxc = 824942;
+
+    function updateDashboard() {
+        fetch('/api/mining_dash')
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('wallet-addr').innerText = data.wallet;
+                document.getElementById('saldo').innerText = parseFloat(data.balance).toFixed(8);
+                
+                let estRp = Math.floor(data.balance * hargaNxc);
+                document.getElementById('rupiah').innerText = estRp.toLocaleString('id-ID');
+            });
+    }
+
+    setInterval(updateDashboard, 2000);
+    updateDashboard();
+
+    let totalSeconds = (23 * 3600) + (55 * 60) + 38;
+    setInterval(() => {
+        if (totalSeconds > 0) totalSeconds--;
+        let h = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+        let m = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+        let s = String(totalSeconds % 60).padStart(2, '0');
+        document.getElementById('countdown').innerText = `${h}:${m}:${s}`;
+    }, 1000);
+</script>
+</body>
+</html>

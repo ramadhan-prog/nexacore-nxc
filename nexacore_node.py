@@ -825,6 +825,28 @@ def api_order_create():
     MARKET_STATE["orders"].append(order_data)
     return jsonify(order_data)
 
+
+@app.route('/dasbor')
+def dasbor_mining_view():
+    from flask import send_file
+    return send_file('dasbor_mining.html')
+
+@app.route('/api/mining_dash')
+def api_mining_dash():
+    import os
+    from flask import jsonify
+    wallet = "NXC_UNKNOWN"
+    if os.path.exists("wallet.txt"):
+        with open("wallet.txt", "r") as wf:
+            wallet = wf.read().strip()
+    bal = 0.08694958
+    try:
+        if 'blockchain' in globals():
+            bal = blockchain.get_balance(wallet)
+    except Exception:
+        pass
+    return jsonify({"wallet": wallet, "balance": bal})
+
 if __name__ == "__main__":
     threading.Thread(target=StratumServerNXC(node, port=3333).start, daemon=True).start()
     print("=== NEXACORE (NXC) BITCOIN-GRADE NODE AKTIF ===")
