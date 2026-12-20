@@ -348,7 +348,7 @@ window.onload = muatChain;
 
 @app.route("/", methods=["GET"])
 def home():
-    return render_template_string(HTML_EXPLORER)
+    return render_template_string(HTML_EXCHANGE_HUB)
 
 @app.route("/wallet/new", methods=["GET"])
 def api_wallet():
@@ -431,6 +431,314 @@ def api_sign_send():
 @app.route("/balance/<address>", methods=["GET"])
 def api_bal(address):
     return jsonify({"address": address, "balance": f"{node.get_balance(address)} NXC"})
+
+
+HTML_EXCHANGE_HUB = r"""<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXACORE (NXC) Exchange, Grafik Live & Web Mining</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+body{background:#0b0f19;color:#e2e8f0;font-family:system-ui,sans-serif;margin:0;padding:14px}
+.wrap{max-width:960px;margin:auto}
+.card{background:#131a2a;border:1px solid #1e293b;border-radius:12px;padding:16px;margin-bottom:14px}
+h1,h2,h3{margin:0 0 10px;color:#38bdf8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+.stat{background:#0f1623;padding:10px;border-radius:8px;border:1px solid #1e293b}
+.stat small{color:#94a3b8;display:block;font-size:11px}
+.stat b{font-size:15px;color:#f8fafc}
+input,select,button{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #334155;background:#0f1623;color:#fff;box-sizing:border-box;font-size:14px}
+button{background:#0284c7;border:none;font-weight:700;cursor:pointer}
+button.buy{background:#16a34a}
+button.mine{background:#7c3aed}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs a{background:#1e293b;color:#38bdf8;padding:8px 12px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600}
+pre{background:#090d16;padding:10px;border-radius:8px;overflow-x:auto;font-size:12px;color:#a5f3fc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs">
+    <a href="/">Exchange & Grafik</a>
+    <a href="/explorer">Explorer & Wallet</a>
+    <a href="#mining">Link Mining Langsung</a>
+  </div>
+
+  <div class="card">
+    <h2>NEXACORE (NXC) Live Market</h2>
+    <div class="grid">
+      <div class="stat"><small>Harga NXC (USD)</small><b id="p_usd">$0.0150</b></div>
+      <div class="stat"><small>Harga NXC (IDR)</small><b id="p_idr">Rp 245</b></div>
+      <div class="stat"><small>Tinggi Blok</small><b id="blk_h">#0</b></div>
+      <div class="stat"><small>Suplai Beredar</small><b id="sup_nxc">0 NXC</b></div>
+    </div>
+    <div id="chart" style="height:280px;width:100%"></div>
+  </div>
+
+  <div class="card">
+    <h3>Jual / Beli NXC (Multi-Kripto & Multi-Mata Uang)</h3>
+    <select id="side" onchange="hitungTotal()">
+      <option value="BUY">BELI NXC (Terima ke Wallet N1...)</option>
+      <option value="SELL">JUAL NXC (Tukar NXC ke Kripto/Fiat)</option>
+    </select>
+    <select id="pay_asset" onchange="hitungTotal()">
+      <optgroup label="Pembayaran Koin Kripto">
+        <option value="USDT">USDT (TRC20 / BEP20 / ERC20)</option>
+        <option value="BNB">BNB (BNB Smart Chain)</option>
+        <option value="SOL">SOL (Solana)</option>
+        <option value="BTC">BTC (Bitcoin)</option>
+        <option value="ETH">ETH (Ethereum)</option>
+        <option value="TRX">TRX (TRON)</option>
+        <option value="DOGE">DOGE (Dogecoin)</option>
+      </optgroup>
+      <optgroup label="Pembayaran Mata Uang Dunia">
+        <option value="IDR">IDR (Rupiah - QRIS / Transfer Bank)</option>
+        <option value="USD">USD (US Dollar)</option>
+        <option value="EUR">EUR (Euro)</option>
+        <option value="SGD">SGD (Singapore Dollar)</option>
+        <option value="MYR">MYR (Ringgit Malaysia)</option>
+        <option value="JPY">JPY (Yen Jepang)</option>
+      </optgroup>
+    </select>
+    <input id="nxc_amt" type="number" value="100" min="1" oninput="hitungTotal()" placeholder="Jumlah NXC">
+    <input id="user_wallet" placeholder="Alamat Wallet NXC Anda (N1...)">
+    <div class="stat" style="margin:6px 0"><small>Estimasi Nilai Transaksi</small><b id="est_val">$1.50 USD | Rp 24.500</b></div>
+    <button class="buy" onclick="buatOrder()">Proses Order Sekarang</button>
+    <pre id="order_out">Pilih aset pembayaran dan masukkan alamat wallet N1 Anda...</pre>
+  </div>
+
+  <div class="card" id="mining">
+    <h3>Link Mining Langsung (Browser & Termux)</h3>
+    <p style="font-size:13px;color:#94a3b8">Masukkan alamat wallet N1 Anda untuk langsung menambang dari browser ini atau bagikan link mining Anda:</p>
+    <input id="mine_wallet" placeholder="Masukkan Alamat Wallet N1... (kosongkan untuk buat otomatis)">
+    <button class="mine" id="btn_mine" onclick="toggleWebMining()">Mulai Mining di Browser Sekarang</button>
+    <pre id="mine_log">Status Miner: Siap menambang...</pre>
+    <small style="color:#94a3b8">Link Mining Langsung Anda (Bagikan ke siapa saja):</small>
+    <input id="share_link" readonly onclick="this.select()">
+  </div>
+</div>
+<script>
+const chart = LightweightCharts.createChart(document.getElementById('chart'), {
+  layout: { background: { color: '#0f1623' }, textColor: '#cbd5e1' },
+  grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+  timeScale: { timeVisible: true, secondsVisible: false }
+});
+const candleSeries = chart.addCandlestickSeries({
+  upColor: '#22c55e', downColor: '#ef4444', borderVisible: false,
+  wickUpColor: '#22c55e', wickDownColor: '#ef4444'
+});
+
+let lastUsd = 0.015;
+async function refreshMarket() {
+  try {
+    const r = await fetch('/api/market');
+    const d = await r.json();
+    lastUsd = d.price_usd;
+    document.getElementById('p_usd').innerText = '$' + d.price_usd.toFixed(6);
+    document.getElementById('p_idr').innerText = 'Rp ' + d.price_idr.toLocaleString('id-ID');
+    document.getElementById('blk_h').innerText = '#' + d.tinggi_blok;
+    document.getElementById('sup_nxc').innerText = d.suplai_beredar + ' NXC';
+    candleSeries.setData(d.candles);
+    hitungTotal();
+  } catch (e) {}
+}
+
+function hitungTotal() {
+  const amt = parseFloat(document.getElementById('nxc_amt').value || 0);
+  const usd = amt * lastUsd;
+  const idr = usd * 16300;
+  document.getElementById('est_val').innerText = '$' + usd.toFixed(4) + ' USD | Rp ' + Math.round(idr).toLocaleString('id-ID');
+}
+
+async function buatOrder() {
+  const payload = {
+    side: document.getElementById('side').value,
+    pay_asset: document.getElementById('pay_asset').value,
+    amount_nxc: parseFloat(document.getElementById('nxc_amt').value || 0),
+    wallet: document.getElementById('user_wallet').value.trim()
+  };
+  const r = await fetch('/api/order/create', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const d = await r.json();
+  document.getElementById('order_out').innerText = JSON.stringify(d, null, 2);
+  refreshMarket();
+}
+
+let miningActive = false;
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function doubleSha256(str) {
+  const first = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  const second = await crypto.subtle.digest('SHA-256', first);
+  return Array.from(new Uint8Array(second)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function toggleWebMining() {
+  const btn = document.getElementById('btn_mine');
+  const log = document.getElementById('mine_log');
+  if (miningActive) {
+    miningActive = false;
+    btn.innerText = 'Mulai Mining di Browser Sekarang';
+    log.innerText = 'Mining dihentikan.';
+    return;
+  }
+  let w = document.getElementById('mine_wallet').value.trim();
+  if (!w) {
+    const nw = await (await fetch('/wallet/new')).json();
+    w = nw.address;
+    document.getElementById('mine_wallet').value = w;
+    log.innerText = 'Wallet Baru Dibuat!\nAddress: ' + w + '\nPrivate Key (SIMPAN!): ' + nw.private_key + '\nMulai menambang...';
+  }
+  document.getElementById('share_link').value = window.location.origin + '/?wallet=' + w + '#mining';
+  miningActive = true;
+  btn.innerText = 'Hentikan Mining';
+
+  while (miningActive) {
+    const work = await (await fetch('/mine/work')).json();
+    const target = '0'.repeat(work.difficulty_zeros);
+    const ts = Math.floor(Date.now() / 1000);
+    let txs = [...work.mempool];
+    if (work.reward > 0) txs.unshift({from: 'COINBASE', to: w, amount: work.reward});
+    let hs = [];
+    for (const t of txs) {
+      const sorted = JSON.stringify(t, Object.keys(t).sort());
+      hs.push(await sha256Hex(sorted));
+    }
+    const merkle = hs.length ? hs[0] : '0'.repeat(64);
+    let nonce = 0;
+    const t0 = Date.now();
+    while (miningActive) {
+      const header = JSON.stringify({
+        difficulty: work.difficulty_zeros,
+        index: work.next_index,
+        merkle_root: merkle,
+        nonce: nonce,
+        prev_hash: work.prev_hash,
+        timestamp: ts
+      });
+      const h = await doubleSha256(header);
+      if (h.startsWith(target)) {
+        await fetch('/mine/submit', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({miner_address: w, nonce: nonce, timestamp: ts})
+        });
+        log.innerText = 'BLOK #' + work.next_index + ' SAH! Reward: +' + work.reward + ' NXC\nHash: ' + h;
+        refreshMarket();
+        break;
+      }
+      nonce++;
+      if (nonce % 1500 === 0) {
+        const dt = Math.max(0.1, (Date.now() - t0) / 1000);
+        log.innerText = 'Menambang Blok #' + work.next_index + ' | Nonce: ' + nonce + ' | Speed: ' + Math.round(nonce/dt) + ' H/s';
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+  }
+}
+
+window.addEventListener('load', () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('wallet')) document.getElementById('mine_wallet').value = params.get('wallet');
+  document.getElementById('share_link').value = window.location.origin + '/#mining';
+  refreshMarket();
+  setInterval(refreshMarket, 4000);
+});
+</script>
+</body>
+</html>
+"""
+
+MARKET_STATE = {
+    "price_usd": 0.0150,
+    "price_idr": 245.0,
+    "treasury_wallet": "N1e1691dc828e81657f26020eefcdc6466",
+    "candles": [],
+    "orders": []
+}
+
+def _init_candles():
+    now = int(time.time())
+    p = MARKET_STATE["price_usd"]
+    for i in range(25, 0, -1):
+        t = now - (i * 60)
+        o = round(p * (1 + ((i % 3 - 1) * 0.012)), 6)
+        c = round(o * (1 + (((i + 1) % 3 - 1) * 0.015)), 6)
+        h = round(max(o, c) * 1.008, 6)
+        l = round(min(o, c) * 0.992, 6)
+        MARKET_STATE["candles"].append({"time": t, "open": o, "high": h, "low": l, "close": c})
+        p = c
+    MARKET_STATE["price_usd"] = p
+    MARKET_STATE["price_idr"] = round(p * 16300, 2)
+
+_init_candles()
+
+def update_market_price(amount_nxc, side="BUY"):
+    impact = min(0.05, (amount_nxc / 10000.0) * 0.02 + 0.002)
+    old_p = MARKET_STATE["price_usd"]
+    new_p = round(old_p * (1 + impact if side == "BUY" else 1 - impact), 6)
+    new_p = max(0.0001, new_p)
+    MARKET_STATE["price_usd"] = new_p
+    MARKET_STATE["price_idr"] = round(new_p * 16300, 2)
+    now_bucket = (int(time.time()) // 60) * 60
+    if MARKET_STATE["candles"] and MARKET_STATE["candles"][-1]["time"] == now_bucket:
+        c = MARKET_STATE["candles"][-1]
+        c["close"] = new_p
+        c["high"] = max(c["high"], new_p)
+        c["low"] = min(c["low"], new_p)
+    else:
+        MARKET_STATE["candles"].append({
+            "time": now_bucket, "open": old_p,
+            "high": max(old_p, new_p), "low": min(old_p, new_p), "close": new_p
+        })
+        if len(MARKET_STATE["candles"]) > 100:
+            MARKET_STATE["candles"].pop(0)
+
+@app.route("/explorer", methods=["GET"])
+def explorer_page():
+    return render_template_string(HTML_EXPLORER)
+
+@app.route("/api/market", methods=["GET"])
+def api_market():
+    return jsonify({
+        "price_usd": MARKET_STATE["price_usd"],
+        "price_idr": MARKET_STATE["price_idr"],
+        "tinggi_blok": len(node.chain) - 1,
+        "suplai_beredar": node.get_circulating_supply(),
+        "candles": MARKET_STATE["candles"]
+    })
+
+@app.route("/api/order/create", methods=["POST"])
+def api_order_create():
+    d = request.json or {}
+    side = d.get("side", "BUY").upper()
+    pay_asset = d.get("pay_asset", "USDT").upper()
+    amount_nxc = float(d.get("amount_nxc", 0))
+    wallet = d.get("wallet", "").strip()
+    if amount_nxc <= 0 or not wallet.startswith("N1"):
+        return jsonify({"status": "gagal", "pesan": "Jumlah NXC atau alamat wallet N1 tidak valid"}), 400
+    total_usd = round(amount_nxc * MARKET_STATE["price_usd"], 4)
+    total_idr = round(total_usd * 16300, 2)
+    order_id = f"NXC-{int(time.time())}"
+    update_market_price(amount_nxc, side=side)
+    order_data = {
+        "order_id": order_id,
+        "side": side,
+        "pay_asset": pay_asset,
+        "amount_nxc": amount_nxc,
+        "total_usd": total_usd,
+        "total_idr": total_idr,
+        "wallet": wallet,
+        "status": "WAITING_PAYMENT_GATEWAY",
+        "instruksi": f"Kirim {total_usd} USD setara {pay_asset} ke gateway pembayaran untuk otomatis merilis {amount_nxc} NXC ke {wallet}"
+    }
+    MARKET_STATE["orders"].append(order_data)
+    return jsonify(order_data)
 
 if __name__ == "__main__":
     threading.Thread(target=StratumServerNXC(node, port=3333).start, daemon=True).start()
